@@ -1,0 +1,29 @@
+{
+  "name": "seachange-booking-agent",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Demo: AI intake and booking assistant with human handover, for an allied health provider (dummy data).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openai": "^7.65.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vercel/node": "^34.0.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
