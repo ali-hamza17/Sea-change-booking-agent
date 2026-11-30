@@ -1,0 +1,49 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-body); background: var(--color-bg); color: var(--color-text); }
+h1 { font-size: var(--text-lg); margin: 0 0 var(--space-1); }
+.muted { color: var(--color-muted); font-size: var(--text-sm); margin: 0; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); margin-bottom: var(--space-5); }
+.layout { display: grid; grid-template-columns: 1fr 320px; gap: var(--space-5); }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .header { flex-direction: column; } }
+
+/* Buttons */
+.btn { font: inherit; white-space: nowrap; border-radius: var(--radius-sm); padding: var(--space-2) var(--space-4); cursor: pointer; border: 1px solid transparent; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--color-primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+.btn-secondary { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+.btn-chip { background: var(--color-primary-soft); color: var(--color-primary); border-radius: 999px; font-size: var(--text-sm); text-align: left; }
+
+/* Cards and badges */
+.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); box-shadow: var(--shadow-card); margin-bottom: var(--space-4); }
+.card-success { border-color: var(--color-success); background: var(--color-success-soft); }
+.card-warning { border-color: var(--color-warning); background: var(--color-warning-soft); }
+.card-danger { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.card-title { font-size: var(--text-md); margin: 0 0 var(--space-3); }
+.badge { display: inline-block; border-radius: 999px; padding: 2px var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+.badge-neutral { background: var(--color-bg); }
+.badge-success { background: var(--color-success); color: #fff; }
+.badge-warning { background: var(--color-warning); color: #fff; }
+.badge-danger { background: var(--color-danger); color: #fff; }
+.fields { margin: 0; display: grid; gap: var(--space-2); }
+.field { display: grid; grid-template-columns: 90px 1fr; gap: var(--space-2); font-size: var(--text-sm); }
+.field dt { color: var(--color-muted); }
+.field dd { margin: 0; font-weight: 600; }
+.log { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); }
+.log li { margin-bottom: var(--space-1); }
+
+/* Chat */
+.chat { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); display: flex; flex-direction: column; height: 70vh; min-height: 480px; }
+.chat-log { flex: 1; overflow-y: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.chat-empty p { margin-top: 0; }
+.chips { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.bubble { max-width: 80%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); line-height: 1.45; white-space: pre-wrap; }
+.bubble-user { align-self: flex-end; background: var(--color-primary); color: #fff; border-bottom-right-radius: var(--radius-sm); }
+.bubble-assistant { align-self: flex-start; background: var(--color-bg); border-bottom-left-radius: var(--radius-sm); }
+.typing { color: var(--color-muted); font-style: italic; }
+.chat-error { color: var(--color-danger); background: var(--color-danger-soft); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.chat-input { display: flex; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--color-border); }
+.chat-input input { flex: 1; font: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.chat-input input:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
