@@ -35,7 +35,7 @@ React + TypeScript UI  ──POST /api/chat──▶  Serverless function (TypeS
 
 ## Tests
 
-45 automated tests (Vitest) cover the tools, the safety net, input validation and the agent loop. The agent loop is tested with a fake OpenAI client, so the tests need no API key or network.
+53 automated tests (Vitest) cover the tools, the safety net, input validation and the agent loop. The agent loop is tested with a fake OpenAI client, so the tests need no API key or network.
 
 ```
 npm test

@@ -32,7 +32,7 @@ describe("runAgent", () => {
       {
         tool: {
           name: "book_appointment",
-          args: { slot_id: slot.id, first_name: "Ken", service: "Physiotherapy", place: "Adelaide", funding_type: "Private" },
+          args: { date: slot.date, time: slot.time, first_name: "Ken", service: "Physiotherapy", place: "Adelaide", funding_type: "Private" },
         },
       },
       { content: "You're booked, Ken!" },
@@ -46,6 +46,46 @@ describe("runAgent", () => {
     // Second call must include the tool result.
     const secondCallMessages = create.mock.calls[1][0].messages;
     expect(secondCallMessages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "call_book_appointment" });
+  });
+
+  it("books on a later turn using only the date and time visible in the chat history", async () => {
+    // Regression test: tool results are not sent back by the browser, so the booking must
+    // work from what the client saw (date + time), not from a hidden slot ID.
+    const slot = generateSlots("Positive behaviour support", "adelaide", NOW)[2];
+    const { client } = fakeClient([
+      {
+        tool: {
+          name: "book_appointment",
+          args: { date: slot.date, time: slot.time, first_name: "Ali", service: "Positive behaviour support", place: "Adelaide", funding_type: "Private" },
+        },
+      },
+      { content: "Booked!" },
+    ]);
+    const out = await runAgent({
+      messages: [
+        { role: "user", content: "Adelaide, positive behaviour support, private, I'm Ali" },
+        { role: "assistant", content: `I have ${slot.date} at ${slot.time} with ${slot.clinician}. Does that suit?` },
+        { role: "user", content: "yes" },
+      ],
+      client,
+      model: "test",
+      now: NOW,
+    });
+    expect(out.booking?.date).toBe(slot.date);
+  });
+
+  it("marks failed tool calls in the activity log", async () => {
+    const { client } = fakeClient([
+      {
+        tool: {
+          name: "book_appointment",
+          args: { date: "2026-12-25", time: "07:30", first_name: "Ali", service: "Podiatry", place: "Adelaide", funding_type: "NDIS" },
+        },
+      },
+      { content: "That time isn't free." },
+    ]);
+    const out = await runAgent({ messages: [{ role: "user", content: "book it" }], client, model: "test", now: NOW });
+    expect(out.toolCalls).toEqual(["book_appointment (failed)"]);
   });
 
   it("answers urgent messages with a fixed reply and a handover, without calling the model", async () => {
@@ -68,7 +108,7 @@ describe("runAgent", () => {
       {
         tool: {
           name: "book_appointment",
-          args: { slot_id: slot.id, first_name: "Ann", service: "Podiatry", place: "Adelaide", funding_type: "NDIS" },
+          args: { date: slot.date, time: slot.time, first_name: "Ann", service: "Podiatry", place: "Adelaide", funding_type: "NDIS" },
         },
       },
       { content: "A clinician will call you." },

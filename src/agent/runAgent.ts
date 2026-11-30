@@ -89,8 +89,9 @@ export async function runAgent(opts: {
     convo.push({ role: "assistant", content: message.content ?? null, tool_calls: calls });
 
     for (const call of calls) {
-      result.toolCalls.push(call.function.name);
       const output = executeTool(call.function.name, call.function.arguments, now, result);
+      const failed = typeof output === "object" && output !== null && "error" in output;
+      result.toolCalls.push(failed ? `${call.function.name} (failed)` : call.function.name);
       convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(output) });
     }
   }
@@ -124,6 +125,7 @@ function executeTool(name: string, rawArgs: string, now: Date, result: AgentResu
           time_preference: (["morning", "afternoon", "any"].includes(str("time_preference"))
             ? str("time_preference")
             : "any") as "morning" | "afternoon" | "any",
+          after_date: str("after_date"),
         },
         now,
       );
@@ -132,7 +134,8 @@ function executeTool(name: string, rawArgs: string, now: Date, result: AgentResu
       if (result.handover) return { error: "Conversation has been handed over. Do not book." };
       const out = bookAppointment(
         {
-          slot_id: str("slot_id"),
+          date: str("date"),
+          time: str("time"),
           first_name: str("first_name"),
           service: str("service"),
           place: str("place"),

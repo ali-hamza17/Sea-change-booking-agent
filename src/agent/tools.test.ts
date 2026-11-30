@@ -6,6 +6,8 @@ import {
   generateSlots,
   handoverToStaff,
   looksUrgent,
+  normaliseTime,
+  toMonthDay,
 } from "./tools";
 
 const NOW = new Date("2026-12-01T00:00:00Z"); // a Tuesday
@@ -66,7 +68,8 @@ describe("findAvailableSlots", () => {
 describe("bookAppointment", () => {
   const slot = generateSlots("Physiotherapy", "illawarra-shoalhaven", NOW)[0];
   const base = {
-    slot_id: slot.id,
+    date: slot.date,
+    time: slot.time,
     first_name: "Mary",
     service: "Physiotherapy",
     place: "Shellharbour",
@@ -82,8 +85,24 @@ describe("bookAppointment", () => {
     }
   });
 
-  it("refuses a slot the agent made up", () => {
-    expect(bookAppointment({ ...base, slot_id: "illawarra-shoalhaven:2026-12-25:0900:1" }, NOW)).toHaveProperty("error");
+  it("refuses a time the agent made up, and lists real free slots", () => {
+    const out = bookAppointment({ ...base, date: "2026-12-25", time: "07:30" }, NOW);
+    expect(out).toHaveProperty("error");
+    expect(out).toHaveProperty("free_slots");
+  });
+
+  it("books even when the year is wrong or missing", () => {
+    const wrongYear = `2024${slot.date.slice(4)}`;
+    expect(bookAppointment({ ...base, date: wrongYear }, NOW)).toHaveProperty("booking");
+    const [, month, day] = slot.date.split("-").map(Number);
+    const words = `${["January","February","March","April","May","June","July","August","September","October","November","December"][month - 1]} ${day}th`;
+    expect(bookAppointment({ ...base, date: words }, NOW)).toHaveProperty("booking");
+  });
+
+  it("books from a 12-hour time like '11:00 AM' (what the client sees)", () => {
+    const [h, m] = slot.time.split(":").map(Number);
+    const twelveHour = `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+    expect(bookAppointment({ ...base, time: twelveHour }, NOW)).toHaveProperty("booking");
   });
 
   it("refuses private funding where private clients are not accepted", () => {
@@ -92,6 +111,41 @@ describe("bookAppointment", () => {
 
   it("requires a first name", () => {
     expect(bookAppointment({ ...base, first_name: "  " }, NOW)).toHaveProperty("error");
+  });
+});
+
+describe("toMonthDay", () => {
+  it.each([
+    ["2026-12-04", "12-04"],
+    ["2024-12-04", "12-04"],
+    ["December 4th", "12-04"],
+    ["4 December", "12-04"],
+    ["Thu 4 Dec 2026", "12-04"],
+    ["dec 14", "12-14"],
+  ])("%s -> %s", (input, expected) => expect(toMonthDay(input)).toBe(expected));
+});
+
+describe("normaliseTime", () => {
+  it.each([
+    ["9:00", "09:00"],
+    ["09:00", "09:00"],
+    ["9am", "09:00"],
+    ["11:00 AM", "11:00"],
+    ["2pm", "14:00"],
+    ["2:00 PM", "14:00"],
+    ["12pm", "12:00"],
+  ])("%s -> %s", (input, expected) => expect(normaliseTime(input)).toBe(expected));
+});
+
+describe("findAvailableSlots after_date", () => {
+  it("returns later slots when asked for more options", () => {
+    const first = findAvailableSlots({ service: "Positive behaviour support", place: "Adelaide" }, NOW);
+    if (!("slots" in first)) throw new Error("expected slots");
+    const lastDate = first.slots[first.slots.length - 1].date;
+    const more = findAvailableSlots({ service: "Positive behaviour support", place: "Adelaide", after_date: lastDate }, NOW);
+    if (!("slots" in more)) throw new Error("expected slots");
+    expect(more.slots.length).toBeGreaterThan(0);
+    for (const s of more.slots) expect(s.date > lastDate).toBe(true);
   });
 });
 

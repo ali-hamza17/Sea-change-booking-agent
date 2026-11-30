@@ -90,7 +90,7 @@ function hash(text: string) {
  * Dummy availability: deterministic for a given service, region and start date,
  * so the same request always shows the same slots (and tests are stable).
  */
-export function generateSlots(service: string, regionId: string, from: Date, days = 10): Slot[] {
+export function generateSlots(service: string, regionId: string, from: Date, days = 20): Slot[] {
   const slots: Slot[] = [];
   const start = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
   for (let i = 1; slots.length < days * VISIT_TIMES.length && i <= days * 2; i++) {
@@ -116,7 +116,7 @@ export function generateSlots(service: string, regionId: string, from: Date, day
 export type TimePreference = "morning" | "afternoon" | "any";
 
 export function findAvailableSlots(
-  args: { service: string; place: string; time_preference?: TimePreference },
+  args: { service: string; place: string; time_preference?: TimePreference; after_date?: string },
   now: Date,
 ): { regionName: string; slots: Slot[] } | { error: string } {
   const service = SERVICES.find((s) => s.toLowerCase() === args.service.trim().toLowerCase());
@@ -125,14 +125,15 @@ export function findAvailableSlots(
   if (!region) return { error: "That location is outside the service regions. Offer a handover." };
 
   const pref = args.time_preference ?? "any";
-  const slots = generateSlots(service, region.id, now).filter((s) =>
-    pref === "any" ? true : pref === "morning" ? s.time < "12:00" : s.time >= "12:00",
-  );
+  const after = /^\d{4}-\d{2}-\d{2}$/.test(args.after_date ?? "") ? args.after_date! : "";
+  const slots = generateSlots(service, region.id, now)
+    .filter((s) => (pref === "any" ? true : pref === "morning" ? s.time < "12:00" : s.time >= "12:00"))
+    .filter((s) => s.date > after);
   return { regionName: region.name, slots: slots.slice(0, 3) };
 }
 
 export function bookAppointment(
-  args: { slot_id: string; first_name: string; service: string; place: string; funding_type: string },
+  args: { date: string; time: string; first_name: string; service: string; place: string; funding_type: string },
   now: Date,
 ): { booking: Booking } | { error: string } {
   const firstName = args.first_name.trim();
@@ -150,9 +151,18 @@ export function bookAppointment(
   const service = SERVICES.find((s) => s.toLowerCase() === args.service.trim().toLowerCase());
   if (!service) return { error: "Unknown service." };
 
-  // Only slots we actually offered can be booked: the model cannot invent a time.
-  const slot = generateSlots(service, region.id, now).find((s) => s.id === args.slot_id);
-  if (!slot) return { error: "That slot is not available. Search again and offer the returned slots only." };
+  // Only genuinely free slots can be booked: the model cannot invent a time.
+  // Match on month and day, so a wrong or missing year ("December 4th", "2024-12-04") still finds the slot.
+  const time = normaliseTime(args.time);
+  const monthDay = toMonthDay(args.date);
+  const free = generateSlots(service, region.id, now);
+  const slot = free.find((s) => s.date.slice(5) === monthDay && s.time === time);
+  if (!slot) {
+    return {
+      error: "No free appointment at that date and time. Offer these instead, or hand over if this keeps failing.",
+      free_slots: free.slice(0, 3),
+    } as { error: string };
+  }
 
   return {
     booking: {
@@ -166,6 +176,33 @@ export function bookAppointment(
       clinician: slot.clinician,
     },
   };
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * Returns "MM-DD" from "2026-12-04", "2024-12-04", "December 4th", "4 December", "Thu 4 Dec" etc.
+ * Slots only exist in the next few weeks, so month + day is enough to identify one.
+ */
+export function toMonthDay(input: string): string {
+  const text = input.trim().toLowerCase();
+  const iso = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return `${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  const monthIndex = MONTHS.findIndex((m) => new RegExp(`\\b${m}`).test(text));
+  const day = text.match(/\b(\d{1,2})(st|nd|rd|th)?\b/);
+  if (monthIndex >= 0 && day) return `${String(monthIndex + 1).padStart(2, "0")}-${day[1].padStart(2, "0")}`;
+  return text;
+}
+
+/** Accepts "9:00", "09:00", "9am", "11:00 AM", "2pm" and returns "HH:MM" (24-hour). */
+export function normaliseTime(input: string): string {
+  const m = input.trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+  if (!m) return input.trim();
+  let hour = Number(m[1]);
+  const minute = m[2] ?? "00";
+  if (m[3] === "pm" && hour < 12) hour += 12;
+  if (m[3] === "am" && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, "0")}:${minute}`;
 }
 
 export function handoverToStaff(args: { reason: string; summary: string }): { handover: Handover } {
@@ -239,6 +276,10 @@ export const TOOL_DEFINITIONS: ChatCompletionTool[] = [
           service: { type: "string", enum: [...SERVICES] },
           place: { type: "string" },
           time_preference: { type: "string", enum: ["morning", "afternoon", "any"] },
+          after_date: {
+            type: "string",
+            description: "YYYY-MM-DD. Only return slots after this date. Use it when the client wants more or later options.",
+          },
         },
         required: ["service", "place"],
         additionalProperties: false,
@@ -250,17 +291,18 @@ export const TOOL_DEFINITIONS: ChatCompletionTool[] = [
     function: {
       name: "book_appointment",
       description:
-        "Book one of the slots returned by find_available_slots. Only call after the client has confirmed the slot.",
+        "Book a slot returned by find_available_slots, using its date and time. Only call after the client has confirmed it.",
       parameters: {
         type: "object",
         properties: {
-          slot_id: { type: "string" },
+          date: { type: "string", description: "YYYY-MM-DD, exactly as returned by find_available_slots." },
+          time: { type: "string", description: "HH:MM (24-hour), exactly as returned by find_available_slots." },
           first_name: { type: "string" },
           service: { type: "string", enum: [...SERVICES] },
           place: { type: "string" },
           funding_type: { type: "string", enum: [...FUNDING_TYPES] },
         },
-        required: ["slot_id", "first_name", "service", "place", "funding_type"],
+        required: ["date", "time", "first_name", "service", "place", "funding_type"],
         additionalProperties: false,
       },
     },
