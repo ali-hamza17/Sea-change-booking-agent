@@ -26,7 +26,7 @@ React + TypeScript UI  ──POST /api/chat──▶  Serverless function (TypeS
 
 **Guardrails in code, not just in the prompt:**
 
-- The agent can only book a slot that `find_available_slots` actually returned; invented times are rejected.
+- The agent can only book a genuinely free slot (checked by date and time); invented times are rejected and the real free slots are returned instead.
 - Private funding is rejected in regions that don't accept private clients.
 - No booking is possible after a handover.
 - Messages that may describe an emergency or risk of harm get a fixed reply (000 and Lifeline 13 11 14) plus an urgent handover **before** the model is called, so this works even if the AI service is down.
@@ -35,7 +35,7 @@ React + TypeScript UI  ──POST /api/chat──▶  Serverless function (TypeS
 
 ## Tests
 
-35 automated tests (Vitest) cover the tools, the safety net, input validation and the agent loop. The agent loop is tested with a fake OpenAI client, so the tests need no API key or network.
+45 automated tests (Vitest) cover the tools, the safety net, input validation and the agent loop. The agent loop is tested with a fake OpenAI client, so the tests need no API key or network.
 
 ```
 npm test
